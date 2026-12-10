@@ -69,3 +69,17 @@ For more detailed usage instructions, please read the documentation at [chii.lir
 ## Contribution
 
 Read [Contributing Guide](https://chii.liriliri.io/docs/contributing.html) for development setup instructions.
+
+## Redux inspector
+
+`target.js` finds the React Redux store. The chii inspect page adds a Redux tab. No Chrome extension is required.
+
+In that tab, the action name stays highlighted when the row is not selected. The argument preview stays quieter. The console can still call:
+
+```js
+store.getState()
+__atresReduxInspector.list()
+__atresReduxInspector.get(id)
+```
+
+`store` is the live store. `list()` is the recent actions. `get(id)` is that action plus a state snapshot. `clear()` resets the log.

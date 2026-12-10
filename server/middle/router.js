@@ -1,3 +1,4 @@
+const fs = require('fs');
 const path = require('path');
 const Router = require('koa-router');
 const send = require('koa-send');
@@ -30,15 +31,45 @@ module.exports = function (channelManager, domain, cdn, basePath) {
     await proxy(ctx, ctx.query.url);
   });
 
-  if (cdn) {
-    cdn = rtrim(cdn, '/');
-    router.get(`${basePath}front_end/chii_app.html`, async ctx => {
-      const tpl = await readTpl('chii_app');
-      ctx.body = tpl({
-        cdn,
-      });
+  if (cdn) cdn = rtrim(cdn, '/');
+  const dockScript = `${basePath}redux-dock.js`;
+
+  router.get(`${basePath}redux-dock.js`, async ctx => {
+    await send(ctx, 'redux-dock.js', {
+      root: path.resolve(__dirname, '../assets'),
+      maxAge: 0,
     });
-  }
+  });
+
+  router.get(`${basePath}front_end/chii_app.html`, async ctx => {
+    if (cdn) {
+      const tpl = await readTpl('chii_app');
+      ctx.type = 'html';
+      ctx.body = tpl({ cdn, dockScript });
+      return;
+    }
+
+    const file = path.resolve(__dirname, '../../public/front_end/chii_app.html');
+    let html;
+    try {
+      html = await fs.promises.readFile(file, 'utf8');
+    } catch (error) {
+      if (error && error.code === 'ENOENT') {
+        ctx.status = 404;
+        return;
+      }
+      throw error;
+    }
+    if (html.indexOf('redux-dock.js') === -1) {
+      const tag = `<script src="${dockScript}"></script>`;
+      html =
+        html.indexOf('</body>') === -1
+          ? html + tag
+          : html.replace('</body>', `${tag}</body>`);
+    }
+    ctx.type = 'html';
+    ctx.body = html;
+  });
 
   let timestamp = now();
   router.get(`${basePath}timestamp`, ctx => {
@@ -83,7 +114,13 @@ module.exports = function (channelManager, domain, cdn, basePath) {
 
   createStatic('front_end', '/public/front_end');
   createStatic('test', '/test');
-  createStaticFile('target.js');
+  router.get(`${basePath}target.js`, async ctx => {
+    ctx.set('Cache-Control', 'no-store');
+    await send(ctx, 'target.js', {
+      root: path.resolve(__dirname, '../../public'),
+      maxAge: 0,
+    });
+  });
   createStaticFile('index.js');
 
   return router.routes();
